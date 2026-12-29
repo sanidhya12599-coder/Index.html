@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sanidhya's City — Prototype</title>
+<style>
+:root{--cyan:#56e7ff;--gold:#ffd36a;--ink:#07111f}
+*{box-sizing:border-box} body{margin:0;background:#050b14;color:#eef7ff;font-family:Inter,system-ui,Segoe UI,Arial,sans-serif;overflow:hidden}
+#game{display:block;width:100vw;height:100vh;background:#07111f}
+.hud{position:fixed;inset:16px 16px auto;display:flex;justify-content:space-between;gap:12px;pointer-events:none}
+.panel{background:linear-gradient(135deg,#0a1b2ddd,#102b40cc);border:1px solid #7feaff55;box-shadow:0 10px 35px #0008,inset 0 1px #ffffff18;backdrop-filter:blur(12px);border-radius:16px;padding:12px 16px}
+.brand{font-weight:900;letter-spacing:.12em;font-size:clamp(13px,2vw,19px);color:#fff}.brand span{color:var(--cyan)}
+.stats{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:#b9d5e8;margin-top:5px}.stats b{color:#fff}
+.mission{max-width:310px;font-size:13px;line-height:1.45}.mission strong{color:var(--gold);display:block;margin-bottom:3px}
+#toast{position:fixed;left:50%;top:105px;transform:translateX(-50%);background:#071827eF;border:1px solid #56e7ff88;border-radius:999px;padding:10px 18px;color:#dffaff;font-size:13px;box-shadow:0 8px 28px #0008;white-space:nowrap}
+.bottom{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);display:flex;gap:8px;align-items:center}
+.key{border:1px solid #a8dfff55;background:#0b1d30dd;border-radius:8px;padding:7px 10px;font-size:11px;color:#d5efff;box-shadow:0 3px 0 #0005}
+#start{position:fixed;inset:0;display:grid;place-items:center;background:linear-gradient(120deg,#04101ddd,#06182acc);backdrop-filter:blur(9px)}
+.card{width:min(520px,90vw);text-align:center;padding:30px;border:1px solid #79eaff66;border-radius:24px;background:linear-gradient(145deg,#0c2339f2,#071321f2);box-shadow:0 25px 100px #000b}
+.card h1{font-size:clamp(30px,6vw,54px);line-height:1;margin:8px 0 12px;letter-spacing:-.05em}.card h1 span{color:var(--cyan)}.card p{color:#bdd4e5;line-height:1.6}
+button{border:0;border-radius:999px;padding:13px 25px;font-weight:900;letter-spacing:.06em;color:#06111b;background:linear-gradient(90deg,#65eaff,#a2f5ff);cursor:pointer;box-shadow:0 7px 24px #39dfff44}
+.small{font-size:11px;color:#86a8bd;margin-top:16px}
+@media(max-width:600px){.hud{inset:8px 8px auto}.panel{padding:9px 11px}.mission{max-width:180px;font-size:11px}.stats{gap:7px;font-size:10px}#toast{top:95px;font-size:11px}.bottom{bottom:9px;gap:4px}.key{padding:6px;font-size:9px}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div class="hud">
+ <div class="panel"><div class="brand">SANIDHYA'S <span>CITY</span></div><div class="stats"><span>★ <b>CHAMPION QUEST</b></span><span>BLOCKS <b id="blocks">0</b></span><span>FLAGS <b id="flags">0/1</b></span><span>COINS <b id="coins">₹0</b></span></div></div>
+ <div class="panel mission"><strong id="modeTitle">FREE CITY MODE</strong><span id="modeText">Explore the city, collect glowing energy blocks and discover activities.</span><div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:9px"><button id="freeMode" style="padding:7px 10px;font-size:10px">FREE CITY</button><button id="compMode" style="padding:7px 10px;font-size:10px">COMPETITIONS</button></div></div>
+</div>
+<div id="toast">Explore the city • Find the glowing blue blocks</div>
+<div class="bottom"><span class="key">W A S D / ARROWS · MOVE</span><span class="key">E · INTERACT</span><span class="key">SHIFT · SPRINT</span><span class="key">M · ACTIVITIES</span></div>
+<div id="activities" style="display:none;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);width:min(560px,92vw);max-height:78vh;overflow:auto;padding:20px;border-radius:20px;border:1px solid #7feaff77;background:#081a2af2;box-shadow:0 20px 80px #000b;backdrop-filter:blur(14px)"><div style="display:flex;justify-content:space-between;align-items:center"><h2 style="margin:0;color:#7deeff">CITY ACTIVITIES</h2><button id="closeActivities" style="padding:8px 13px">CLOSE</button></div><p style="color:#b9d5e8;font-size:13px">Choose an activity. Rewards are virtual game coins only.</p><div id="activityList" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px"></div><p style="font-size:11px;color:#8ba9bd">Win a competition for the top prize, or earn a participation reward by completing an activity.</p></div>
+<div id="start"><div class="card"><div class="brand">WELCOME TO <span>SANIDHYA'S CITY</span></div><h1>YOUR CITY.<br><span>YOUR LEGEND.</span></h1><p>A luxury open-world adventure prototype. Explore the neon city, collect energy blocks and complete your first capture-the-flag mission.</p><button id="play">ENTER THE CITY</button><div class="small">Prototype build 0.1 · Desktop: WASD · Mobile: use arrow keys on a keyboard</div></div></div>
+<script>
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,scale=1;function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0)}addEventListener('resize',resize);resize();
+const world={w:1900,h:1350};let player={x:950,y:700,r:13,speed:3.2};let blocks=[],collected=0,flag=false,keys={},started=false,toastTimer=0,coins=0,mode="free";
+for(let i=0;i<22;i++)blocks.push({x:150+Math.random()*1600,y:150+Math.random()*1050,got:false});
+const buildings=[];for(let y=110;y<1250;y+=190)for(let x=100;x<1800;x+=220){if(Math.abs(x-950)<260&&Math.abs(y-700)<220)continue;buildings.push({x,y,w:95+Math.random()*45,h:85+Math.random()*35,z:45+Math.random()*95,hue:190+Math.random()*45})}
+const rival={x:1630,y:1090};const base={x:950,y:700};
+function msg(s){document.getElementById('toast').textContent=s;toastTimer=220}
+const activities=[
+["BedWars","Protect your base and capture the rival flag",20000],
+["Paintball","Capture the colour zone with your team",15000],
+["Laser Tag","Tag opponents in a futuristic arena",15000],
+["Street Racing","Finish a city driving race",20000],
+["Basketball","Win a 3-on-3 court match",15000],
+["Swimming Challenge","Complete the pool course",10000],
+["Parkour Run","Reach the rooftop checkpoint",10000],
+["Treasure Hunt","Find hidden city treasures",20000],
+["Dance Battle","Perform at the city plaza",10000],
+["Football","Win the stadium match",15000],
+["Gym Challenge","Complete the fitness course",10000],
+["Drone Discovery","Find city landmarks",10000],
+["Skate Park","Complete the trick course",10000],
+["Team Capture","Capture the rival team's zone",20000],
+["City Explorer","Visit five city landmarks",10000]
+];
+function renderActivities(){
+ const list=document.getElementById('activityList');list.innerHTML='';
+ activities.forEach((a,i)=>{const b=document.createElement('button');b.style.cssText='border:1px solid #6eddf755;border-radius:12px;padding:12px;text-align:left;background:#102b40;color:#eafaff;box-shadow:none;letter-spacing:0';
+ b.innerHTML='<b>'+String(i+1).padStart(2,'0')+' · '+a[0]+'</b><div style="font-size:11px;color:#a9c6d9;margin:5px 0">'+a[1]+'</div><small style="color:#ffd36a">Reward: ₹'+a[2].toLocaleString('en-IN')+' virtual coins</small>';
+ b.onclick=()=>{coins+=a[2];document.getElementById('coins').textContent='₹'+coins.toLocaleString('en-IN');msg(a[0]+' completed! You earned ₹'+a[2].toLocaleString('en-IN')+' virtual coins.');document.getElementById('activities').style.display='none'};list.appendChild(b)});
+}
+renderActivities();
+document.getElementById('freeMode').onclick=()=>{mode='free';document.getElementById('modeTitle').textContent='FREE CITY MODE';document.getElementById('modeText').textContent='Explore, drive, visit places and enjoy the city at your own pace.';msg('Free City Mode selected. Explore freely!')};
+document.getElementById('compMode').onclick=()=>{mode='competition';document.getElementById('modeTitle').textContent='COMPETITION WORLD';document.getElementById('modeText').textContent='Choose from 15 competitions and earn virtual rewards.';document.getElementById('activities').style.display='block'};
+document.getElementById('closeActivities').onclick=()=>document.getElementById('activities').style.display='none';
+
+function drawBuilding(b,cx,cy){let x=b.x-cx+innerWidth/2,y=b.y-cy+innerHeight/2;if(x<-180||x>innerWidth+180||y<-180||y>innerHeight+180)return;
+let h=b.z,w=b.w;ctx.fillStyle='#07101e';ctx.fillRect(x,y,w,b.h);
+ctx.fillStyle=`hsl(${b.hue},42%,${20+b.z/10}%)`;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+18,y-18);ctx.lineTo(x+w+18,y-18);ctx.lineTo(x+w,y);ctx.closePath();ctx.fill();
+ctx.fillStyle=`hsl(${b.hue},45%,${17+b.z/13}%)`;ctx.beginPath();ctx.moveTo(x+w,y);ctx.lineTo(x+w+18,y-18);ctx.lineTo(x+w+18,y+h-18);ctx.lineTo(x+w,y+h);ctx.closePath();ctx.fill();
+ctx.fillStyle=`hsl(${b.hue},55%,${25+b.z/12}%)`;ctx.fillRect(x,y-h,w,h);
+for(let yy=y-h+12;yy<y-8;yy+=17)for(let xx=x+10;xx<x+w-8;xx+=17){ctx.fillStyle=(Math.floor(xx+yy)%3===0)?'#8cf2ffbb':'#254b68';ctx.fillRect(xx,yy,8,9)}
+ctx.fillStyle='#9df4ff';ctx.fillRect(x+8,y-h+8,w-16,2);
+}
+function draw(){ctx.clearRect(0,0,innerWidth,innerHeight);let cx=player.x,cy=player.y;
+let g=ctx.createLinearGradient(0,0,innerWidth,innerHeight);g.addColorStop(0,'#091b2c');g.addColorStop(1,'#10243a');ctx.fillStyle=g;ctx.fillRect(0,0,innerWidth,innerHeight);
+let ox=innerWidth/2-cx,oy=innerHeight/2-cy;
+ctx.save();ctx.translate(ox,oy);
+ctx.fillStyle='#122d3b';ctx.fillRect(0,0,world.w,world.h);
+ctx.strokeStyle='#24495b';ctx.lineWidth=3;for(let x=0;x<world.w;x+=110){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,world.h);ctx.stroke()}for(let y=0;y<world.h;y+=110){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(world.w,y);ctx.stroke()}
+ctx.fillStyle='#1b3544';for(let x=0;x<world.w;x+=220)ctx.fillRect(x+145,0,35,world.h);for(let y=0;y<world.h;y+=190)ctx.fillRect(0,y+135,world.w,35);
+ctx.fillStyle='#16485a';ctx.fillRect(780,530,340,340);ctx.fillStyle='#216d7c';ctx.fillRect(805,555,290,290);ctx.fillStyle='#6deaff';ctx.fillRect(805,555,290,3);ctx.fillStyle='#d6faff';ctx.font='bold 18px Arial';ctx.fillText('YOUR BASE',900,590);
+for(let b of buildings)drawBuilding(b,0,0);
+for(let b of blocks)if(!b.got){ctx.shadowBlur=20;ctx.shadowColor='#4beaff';ctx.fillStyle='#7cf2ff';ctx.beginPath();ctx.arc(b.x,b.y,7+Math.sin(Date.now()/180)*2,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0}
+ctx.fillStyle='#ffcf69';ctx.fillRect(rival.x-18,rival.y-28,36,28);ctx.fillStyle='#fff';ctx.fillRect(rival.x-2,rival.y-50,4,23);ctx.fillStyle='#ff6a87';ctx.beginPath();ctx.moveTo(rival.x+2,rival.y-48);ctx.lineTo(rival.x+27,rival.y-40);ctx.lineTo(rival.x+2,rival.y-32);ctx.fill();
+ctx.fillStyle='#55eaff';ctx.beginPath();ctx.arc(player.x,player.y,player.r+5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e9fbff';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#102b40';ctx.fillRect(player.x-5,player.y-3,10,5);
+ctx.restore();
+let grad=ctx.createRadialGradient(innerWidth/2,innerHeight/2,100,innerWidth/2,innerHeight/2,Math.max(innerWidth,innerHeight)*.7);grad.addColorStop(0,'#0000');grad.addColorStop(1,'#020711aa');ctx.fillStyle=grad;ctx.fillRect(0,0,innerWidth,innerHeight);
+}
+function update(){if(started){let dx=0,dy=0; if(keys.w||keys.ArrowUp)dy--;if(keys.s||keys.ArrowDown)dy++;if(keys.a||keys.ArrowLeft)dx--;if(keys.d||keys.ArrowRight)dx++;let len=Math.hypot(dx,dy)||1;let sp=keys.Shift?5:player.speed;player.x=Math.max(25,Math.min(world.w-25,player.x+dx/len*sp));player.y=Math.max(25,Math.min(world.h-25,player.y+dy/len*sp));
+for(let b of blocks)if(!b.got&&Math.hypot(player.x-b.x,player.y-b.y)<26){b.got=true;collected++;document.getElementById('blocks').textContent=collected;msg('Energy block collected! '+collected+'/5');}
+if(Math.hypot(player.x-rival.x,player.y-rival.y)<65&&!flag){if(collected>=5){flag=true;document.getElementById('flags').textContent='1/1';coins+=6000000;document.getElementById('coins').textContent='₹'+coins.toLocaleString('en-IN');msg('FLAG CAPTURED! Champion bonus: ₹60,00,000 virtual coins!');}else msg('Collect 5 energy blocks before capturing the flag.')}
+if(toastTimer>0)toastTimer--;
+}draw();requestAnimationFrame(update)}
+addEventListener('keydown',e=>{keys[e.key]=true;if(e.key.toLowerCase()==='m'&&started){document.getElementById('activities').style.display=document.getElementById('activities').style.display==='block'?'none':'block'}if(e.key.toLowerCase()==='e'&&started){if(Math.hypot(player.x-rival.x,player.y-rival.y)<90&&collected>=5){flag=true;document.getElementById('flags').textContent='1/1';coins+=6000000;document.getElementById('coins').textContent='₹'+coins.toLocaleString('en-IN');msg('MISSION COMPLETE! ₹60,00,000 virtual champion coins!')}else msg('Explore, collect 5 blocks, then visit the rival flag.')}});addEventListener('keyup',e=>keys[e.key]=false);
+document.getElementById('play').onclick=()=>{started=true;document.getElementById('start').style.display='none';msg('Mission started! Collect 5 glowing energy blocks.')};update();
+</script>
+</body></html>
